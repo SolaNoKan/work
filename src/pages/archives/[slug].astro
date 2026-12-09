@@ -1,0 +1,84 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { formatDate, getAllPosts, getPostExcerpt, getPostSlug, slugifyTaxonomy } from "../../lib/posts";
+
+export async function getStaticPaths() {
+  const allPosts = await getAllPosts(true);
+  const publicPosts = allPosts.filter((p) => !p.data.hidden);
+
+  return allPosts.map((post) => {
+    const idx = publicPosts.findIndex((p) => getPostSlug(p) === getPostSlug(post));
+    return {
+      params: { slug: getPostSlug(post) },
+      props: {
+        post,
+        prevPost: idx >= 0 && idx < publicPosts.length - 1 ? publicPosts[idx + 1] : null,
+        nextPost: idx > 0 ? publicPosts[idx - 1] : null,
+      },
+    };
+  });
+}
+
+const { post, prevPost, nextPost } = Astro.props;
+const { Content, headings } = await post.render();
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const showToc = tocHeadings.length >= 3;
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={getPostExcerpt(post)}
+  noindex={post.data.hidden}
+>
+  <article class="article-card">
+    <header class="article-header">
+      <h1 class="article-title">{post.data.title}</h1>
+      <div class="post-meta">
+        <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+        <span>{post.data.author}</span>
+        {post.data.categories.map((cat) => (
+          <a class="badge" href={`/category/${slugifyTaxonomy(cat)}/`}>{cat}</a>
+        ))}
+        {post.data.tags.map((tag) => (
+          <a class="badge" href={`/tag/${slugifyTaxonomy(tag)}/`}>#{tag}</a>
+        ))}
+      </div>
+    </header>
+
+    {post.data.banner && (
+      <img class="article-banner" src={post.data.banner} alt={post.data.title} />
+    )}
+
+    {showToc && (
+      <details class="toc-box">
+        <summary>目录</summary>
+        <ul>
+          {tocHeadings.map((h) => (
+            <li class={`depth-${h.depth}`}>
+              <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )}
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    {(prevPost || nextPost) && (
+      <nav class="post-nav" aria-label="上下篇导航">
+        {prevPost ? (
+          <a href={`/archives/${getPostSlug(prevPost)}/`}>← {prevPost.data.title}</a>
+        ) : (
+          <span></span>
+        )}
+        {nextPost ? (
+          <a href={`/archives/${getPostSlug(nextPost)}/`}>{nextPost.data.title} →</a>
+        ) : (
+          <span></span>
+        )}
+      </nav>
+    )}
+  </article>
+</BaseLayout>

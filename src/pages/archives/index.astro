@@ -1,0 +1,53 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { formatDate, getAllPosts, getPostSlug, slugifyTaxonomy } from "../../lib/posts";
+
+const posts = await getAllPosts(false);
+
+const categories = new Map<string, { label: string; count: number }>();
+for (const p of posts) {
+  for (const c of p.data.categories) {
+    const slug = slugifyTaxonomy(c);
+    const cur = categories.get(slug);
+    categories.set(slug, { label: cur?.label || c, count: (cur?.count || 0) + 1 });
+  }
+}
+
+const byYear = new Map<number, typeof posts>();
+for (const p of posts) {
+  const y = p.data.date.getFullYear();
+  if (!byYear.has(y)) byYear.set(y, []);
+  byYear.get(y)!.push(p);
+}
+const years = [...byYear.keys()].sort((a, b) => b - a);
+---
+
+<BaseLayout title="归档">
+  <article class="article-card">
+    <header class="article-header">
+      <h1 class="article-title">归档</h1>
+      <div class="post-meta">共 {posts.length} 篇文章</div>
+    </header>
+
+    <div class="post-meta" style="margin-bottom: 1.25rem;">
+      <span>分类：</span>
+      {[...categories.entries()].map(([slug, info]) => (
+        <a class="badge" href={`/category/${slug}/`}>{info.label} ({info.count})</a>
+      ))}
+    </div>
+
+    {years.map((year) => (
+      <section>
+        <h2 class="archive-year">{year}</h2>
+        <ul class="archive-list">
+          {byYear.get(year)!.map((post) => (
+            <li class="archive-item">
+              <span class="archive-date">{formatDate(post.data.date)}</span>
+              <a href={`/archives/${getPostSlug(post)}/`}>{post.data.title}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </article>
+</BaseLayout>

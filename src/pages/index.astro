@@ -1,0 +1,25 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PostCard from "../components/PostCard.astro";
+import { getAllPosts } from "../lib/posts";
+import { SITE } from "../site";
+
+const posts = await getAllPosts(false);
+const firstPage = posts.slice(0, SITE.pageSize);
+const hasNext = posts.length > SITE.pageSize;
+---
+
+<BaseLayout>
+  <section class="post-list">
+    {firstPage.map((post) => (
+      <PostCard post={post} />
+    ))}
+  </section>
+
+  {hasNext && (
+    <nav class="pagination" aria-label="分页导航">
+      <span></span>
+      <a href="/page/2/">下一页 →</a>
+    </nav>
+  )}
+</BaseLayout>

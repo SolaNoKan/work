@@ -1,0 +1,211 @@
+---
+import { SITE } from "../site";
+import "../styles/global.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description = SITE.description,
+  noindex = false,
+} = Astro.props;
+
+const pageTitle = title ? `${title} - ${SITE.title}` : SITE.title;
+const currentPath = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={Astro.url.href} />
+    <meta name="theme-color" content="#3a7ca5" />
+    <link rel="icon" href={SITE.favicon} />
+    <link rel="apple-touch-icon" href={SITE.logo} />
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.title} RSS`} href="/feed/index.xml" />
+    <link rel="alternate" type="application/atom+xml" title={`${SITE.title} Atom`} href="/feed/atom/index.xml" />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem("work_theme");
+          if (saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+            document.documentElement.setAttribute("data-theme", "dark");
+          }
+        } catch {}
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site-hero" style={`background-image: url('${SITE.coverImage}')`}>
+      <div class="hero-inner">
+        <nav class="top-nav" aria-label="主导航">
+          <div class="nav-links">
+            {SITE.nav.map((item) => (
+              <a
+                href={item.url}
+                target={item.external ? "_blank" : undefined}
+                rel={item.external ? "noopener noreferrer" : undefined}
+                class={!item.external && currentPath === item.url ? "active" : undefined}
+              >
+                {item.name}
+              </a>
+            ))}
+          </div>
+          <div class="nav-actions">
+            <button type="button" class="icon-btn" id="open-search" aria-label="搜索文章">搜索 (Ctrl+K)</button>
+            <button type="button" class="icon-btn" id="toggle-theme" aria-label="切换深浅色">主题</button>
+          </div>
+        </nav>
+
+        <div class="hero-brand">
+          <a href="/">
+            <img class="hero-avatar" src={SITE.logo} alt={SITE.title} width="68" height="68" />
+          </a>
+          <div>
+            <h1 class="hero-title"><a href="/">{SITE.title}</a></h1>
+            <p class="hero-subtitle">{SITE.subtitle}</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-links">
+        <a href="/feed/index.xml">RSS</a>
+        <a href="/feed/atom/index.xml">Atom</a>
+        <a href="/sitemap.xml">Sitemap</a>
+        {SITE.socialLinks.map((s) => (
+          <a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>
+        ))}
+        <a href={SITE.authorHomepage} target="_blank" rel="noopener noreferrer">心作乱象</a>
+      </div>
+      <div>
+        © {new Date().getFullYear()} {SITE.title} · {SITE.author} ({SITE.email}) · Powered by Astro &amp; Cloudflare Workers
+      </div>
+    </footer>
+
+    <div class="modal-backdrop" id="search-modal" role="dialog" aria-modal="true" aria-label="站内搜索">
+      <div class="search-modal">
+        <div class="search-input-wrap">
+          <input type="search" id="search-input" placeholder="输入关键词搜索标题、摘要或正文..." autocomplete="off" />
+          <button type="button" class="icon-btn" style="color: var(--text); border-color: var(--border);" id="close-search">ESC</button>
+        </div>
+        <div class="search-results" id="search-results"></div>
+      </div>
+    </div>
+
+    <div class="lightbox" id="lightbox" aria-hidden="true">
+      <img id="lightbox-img" src="" alt="" />
+    </div>
+
+    <script is:inline>
+      (() => {
+        const themeBtn = document.getElementById("toggle-theme");
+        themeBtn?.addEventListener("click", () => {
+          const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+          const next = isDark ? "light" : "dark";
+          if (next === "dark") document.documentElement.setAttribute("data-theme", "dark");
+          else document.documentElement.removeAttribute("data-theme");
+          try { localStorage.setItem("work_theme", next); } catch {}
+        });
+
+        const modal = document.getElementById("search-modal");
+        const input = document.getElementById("search-input");
+        const resultsEl = document.getElementById("search-results");
+        let indexCache = null;
+
+        async function loadIndex() {
+          if (indexCache) return indexCache;
+          const res = await fetch("/search.json");
+          indexCache = await res.json();
+          return indexCache;
+        }
+
+        function renderResults(items) {
+          if (!resultsEl) return;
+          if (items.length === 0) {
+            resultsEl.innerHTML = '<div class="search-item"><span class="search-item-meta">没有找到匹配的文章</span></div>';
+            return;
+          }
+          resultsEl.innerHTML = items.slice(0, 12).map((item) => (
+            `<a class="search-item" href="${item.url}">` +
+            `<span class="search-item-title">${item.title}</span>` +
+            `<span class="search-item-meta">${item.date}${item.excerpt ? " · " + item.excerpt : ""}</span>` +
+            `</a>`
+          )).join("");
+        }
+
+        async function openSearch() {
+          modal?.classList.add("open");
+          input?.focus();
+          const data = await loadIndex();
+          renderResults(data);
+        }
+
+        function closeSearch() {
+          modal?.classList.remove("open");
+        }
+
+        document.getElementById("open-search")?.addEventListener("click", openSearch);
+        document.getElementById("close-search")?.addEventListener("click", closeSearch);
+        modal?.addEventListener("click", (e) => {
+          if (e.target === modal) closeSearch();
+        });
+
+        input?.addEventListener("input", async (e) => {
+          const q = e.target.value.trim().toLowerCase();
+          const data = await loadIndex();
+          if (!q) return renderResults(data);
+          renderResults(
+            data.filter((it) =>
+              it.title.toLowerCase().includes(q) ||
+              (it.excerpt || "").toLowerCase().includes(q) ||
+              (it.text || "").toLowerCase().includes(q)
+            )
+          );
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+            e.preventDefault();
+            openSearch();
+          } else if (e.key === "Escape") {
+            closeSearch();
+            lightbox?.classList.remove("open");
+          }
+        });
+
+        const lightbox = document.getElementById("lightbox");
+        const lightboxImg = document.getElementById("lightbox-img");
+        document.querySelectorAll(".prose img").forEach((img) => {
+          img.setAttribute("loading", "lazy");
+          img.addEventListener("click", () => {
+            if (lightboxImg && img.src) {
+              lightboxImg.src = img.src;
+              lightboxImg.alt = img.alt || "";
+              lightbox?.classList.add("open");
+            }
+          });
+        });
+        lightbox?.addEventListener("click", () => {
+          lightbox.classList.remove("open");
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,25 @@
+export const SITE = {
+  title: "视，听与文字。",
+  subtitle: "我偏爱悲剧。",
+  description: "我偏爱悲剧。",
+  url: "https://work.souletter.com",
+  author: "可视化",
+  authorPenName: "娲",
+  email: "keshihua@souletter.com",
+  authorHomepage: "https://souletter.com",
+  logo: "/logo.png",
+  favicon: "/favicon.ico",
+  coverImage: "/58103072_p0.jpg",
+  pageSize: 10,
+  nav: [
+    { name: "首页", url: "/", external: false },
+    { name: "归档", url: "/archives/", external: false },
+    { name: "大事年纪", url: "/history/", external: false },
+    { name: "关于", url: "/about/", external: false },
+    { name: "心作乱象", url: "https://souletter.com", external: true },
+  ],
+  socialLinks: [
+    { name: "Bilibili", url: "https://space.bilibili.com/19404630" },
+    { name: "Weibo", url: "https://weibo.com/5994929791" },
+  ],
+} as const;

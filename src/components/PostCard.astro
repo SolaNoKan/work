@@ -1,0 +1,26 @@
+---
+import type { PostEntry } from "../lib/posts";
+import { formatDate, getPostExcerpt, getPostSlug, slugifyTaxonomy } from "../lib/posts";
+
+interface Props {
+  post: PostEntry;
+}
+
+const { post } = Astro.props;
+const slug = getPostSlug(post);
+const excerpt = getPostExcerpt(post);
+---
+
+<article class="post-card">
+  <h2 class="post-card-title">
+    <a href={`/archives/${slug}/`}>{post.data.title}</a>
+  </h2>
+  <div class="post-meta">
+    <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+    <span>{post.data.author}</span>
+    {post.data.categories.map((cat) => (
+      <a class="badge" href={`/category/${slugifyTaxonomy(cat)}/`}>{cat}</a>
+    ))}
+  </div>
+  {excerpt && <p class="post-excerpt">{excerpt}</p>}
+</article>

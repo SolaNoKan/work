@@ -1,0 +1,27 @@
+---
+import { getEntry } from "astro:content";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { formatDate } from "../lib/posts";
+
+const page = await getEntry("pages", "history");
+if (!page) throw new Error("Missing src/content/pages/history.md");
+const { Content } = await page.render();
+---
+
+<BaseLayout title={page.data.title}>
+  <article class="article-card">
+    <header class="article-header">
+      <h1 class="article-title">{page.data.title}</h1>
+      <div class="post-meta">
+        <time datetime={page.data.date.toISOString()}>{formatDate(page.data.date)}</time>
+        <span>{page.data.author}</span>
+      </div>
+    </header>
+    {page.data.banner && (
+      <img class="article-banner" src={page.data.banner} alt={page.data.title} />
+    )}
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>

@@ -1,0 +1,35 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PostCard from "../../components/PostCard.astro";
+import { getAllPosts, slugifyTaxonomy } from "../../lib/posts";
+
+export async function getStaticPaths() {
+  const posts = await getAllPosts(false);
+  const map = new Map<string, { label: string; posts: typeof posts }>();
+  for (const post of posts) {
+    for (const cat of post.data.categories) {
+      const slug = slugifyTaxonomy(cat);
+      if (!map.has(slug)) map.set(slug, { label: cat, posts: [] });
+      map.get(slug)!.posts.push(post);
+    }
+  }
+  return [...map.entries()].map(([slug, val]) => ({
+    params: { category: slug },
+    props: { label: val.label, catPosts: val.posts },
+  }));
+}
+
+const { label, catPosts } = Astro.props;
+---
+
+<BaseLayout title={`分类：${label}`}>
+  <div class="post-card" style="margin-bottom: 1.25rem;">
+    <h1 class="article-title" style="font-size: 1.4rem; margin: 0;">分类：{label}</h1>
+    <div class="post-meta" style="margin-top: 0.35rem;">共 {catPosts.length} 篇文章</div>
+  </div>
+  <section class="post-list">
+    {catPosts.map((post) => (
+      <PostCard post={post} />
+    ))}
+  </section>
+</BaseLayout>

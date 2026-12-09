@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "work-blog",
+  "compatibility_date": "2026-12-01",
+  "main": "./src/worker.ts",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "routes": [
+    {
+      "pattern": "work.souletter.com",
+      "custom_domain": true
+    }
+  ]
+}

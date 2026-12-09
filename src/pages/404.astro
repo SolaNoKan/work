@@ -1,0 +1,14 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="404 未找到" noindex={true}>
+  <article class="article-card" style="text-align: center; padding: 3rem 1.5rem;">
+    <h1 class="article-title">404 · 页面不存在</h1>
+    <p class="post-excerpt">你要找的页面可能已经移动或删除。</p>
+    <p style="margin-top: 1.5rem;">
+      <a class="badge" href="/" style="font-size: 0.95rem; padding: 0.4rem 1rem;">返回首页</a>
+      <a class="badge" href="/archives/" style="font-size: 0.95rem; padding: 0.4rem 1rem;">查看归档</a>
+    </p>
+  </article>
+</BaseLayout>

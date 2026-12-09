@@ -1,0 +1,40 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PostCard from "../../components/PostCard.astro";
+import { getAllPosts } from "../../lib/posts";
+import { SITE } from "../../site";
+
+export async function getStaticPaths() {
+  const posts = await getAllPosts(false);
+  const totalPages = Math.max(1, Math.ceil(posts.length / SITE.pageSize));
+  return Array.from({ length: totalPages }, (_, i) => {
+    const pageNum = i + 1;
+    const start = i * SITE.pageSize;
+    return {
+      params: { page: String(pageNum) },
+      props: {
+        pagePosts: posts.slice(start, start + SITE.pageSize),
+        pageNum,
+        totalPages,
+      },
+    };
+  });
+}
+
+const { pagePosts, pageNum, totalPages } = Astro.props;
+const prevUrl = pageNum <= 1 ? null : pageNum === 2 ? "/" : `/page/${pageNum - 1}/`;
+const nextUrl = pageNum < totalPages ? `/page/${pageNum + 1}/` : null;
+---
+
+<BaseLayout title={`第 ${pageNum} 页`}>
+  <section class="post-list">
+    {pagePosts.map((post) => (
+      <PostCard post={post} />
+    ))}
+  </section>
+
+  <nav class="pagination" aria-label="分页导航">
+    {prevUrl ? <a href={prevUrl}>← 上一页</a> : <span></span>}
+    {nextUrl ? <a href={nextUrl}>下一页 →</a> : <span></span>}
+  </nav>
+</BaseLayout>
