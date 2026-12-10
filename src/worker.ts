@@ -89,12 +89,31 @@ export default {
       });
     }
 
-    const res = await env.ASSETS.fetch(request);
-    if (res.status >= 300 && res.status < 400) {
+    const inm = request.headers.get("if-none-match") || "";
+    let assetReq = request;
+    if (inm && !inm.includes("mimev2-")) {
+      const reqHeaders = new Headers(request.headers);
+      reqHeaders.delete("if-none-match");
+      reqHeaders.delete("if-modified-since");
+      assetReq = new Request(request, { headers: reqHeaders });
+    }
+
+    const res = await env.ASSETS.fetch(assetReq);
+    if (
+      res.status === 301 ||
+      res.status === 302 ||
+      res.status === 303 ||
+      res.status === 307 ||
+      res.status === 308
+    ) {
       return res;
     }
 
     const headers = new Headers(res.headers);
+    const etag = headers.get("etag");
+    if (etag && !etag.includes("mimev2-")) {
+      headers.set("ETag", etag.replace(/^((?:W\/)?")/, "$1mimev2-"));
+    }
     const ct = (headers.get("content-type") || "").toLowerCase();
     if (!ct || ct.startsWith("application/octet-stream")) {
       const fixed = inferContentType(url.pathname, res.status);
