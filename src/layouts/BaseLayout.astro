@@ -1,5 +1,6 @@
 ---
 import { SITE } from "../site";
+import { WORK_I18N_EN } from "../lib/i18n";
 import "../styles/global.css";
 
 interface Props {
@@ -65,6 +66,7 @@ const currentPath = Astro.url.pathname;
           <div class="nav-actions">
             <button type="button" class="icon-btn" id="open-search" aria-label="搜索文章">搜索 (Ctrl+K)</button>
             <button type="button" class="icon-btn" id="toggle-theme" aria-label="切换深浅色">主题</button>
+            <button type="button" class="icon-btn" id="toggle-lang" aria-label="切换语言">EN</button>
           </div>
         </nav>
 
@@ -205,6 +207,210 @@ const currentPath = Astro.url.pathname;
         lightbox?.addEventListener("click", () => {
           lightbox.classList.remove("open");
         });
+      })();
+    </script>
+    <script is:inline define:vars={{ workI18nEn: WORK_I18N_EN }}>
+      (() => {
+        const CJK_RE = /[\u4e00-\u9fff]/;
+
+        function getCookie(name) {
+          const m = document.cookie.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
+          return m ? decodeURIComponent(m[1]) : "";
+        }
+
+        function setLangCookie(val) {
+          document.cookie =
+            "souletter_lang=" +
+            val +
+            "; Path=/; Domain=.souletter.com; Max-Age=31536000; SameSite=Lax";
+        }
+
+        async function resolveInitialLang() {
+          try {
+            const qp = new URLSearchParams(location.search).get("lang");
+            if (qp === "en" || qp === "zh") {
+              setLangCookie(qp);
+              return qp;
+            }
+          } catch {}
+          const c = getCookie("souletter_lang");
+          if (c === "en" || c === "zh") return c;
+          const sys = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+          if (sys && !/^zh/i.test(sys)) return "en";
+          try {
+            const r = await fetch("/api/locale", { cache: "no-store" });
+            if (r.ok) {
+              const d = await r.json();
+              if (d && (d.lang === "en" || d.lang === "zh")) return d.lang;
+            }
+          } catch {}
+          return "zh";
+        }
+
+        function applyStaticEnglish() {
+          document.documentElement.lang = "en";
+          const langBtn = document.getElementById("toggle-lang");
+          if (langBtn) langBtn.textContent = "中文";
+          const searchBtn = document.getElementById("open-search");
+          if (searchBtn) searchBtn.textContent = workI18nEn.ui.searchBtn;
+          const themeBtn = document.getElementById("toggle-theme");
+          if (themeBtn) themeBtn.textContent = workI18nEn.ui.themeBtn;
+          const searchInput = document.getElementById("search-input");
+          if (searchInput) searchInput.setAttribute("placeholder", workI18nEn.ui.searchPlaceholder);
+
+          const heroTitle = document.querySelector(".hero-title a");
+          if (heroTitle) heroTitle.textContent = workI18nEn.siteTitle;
+          const heroSub = document.querySelector(".hero-subtitle");
+          if (heroSub) heroSub.textContent = workI18nEn.siteSubtitle;
+
+          document.querySelectorAll(".nav-links a").forEach((a) => {
+            const tr = a.textContent.trim();
+            if (workI18nEn.nav[tr]) a.textContent = workI18nEn.nav[tr];
+          });
+
+          const footerBrand = document.querySelector('.footer-links a[href="https://souletter.com"]');
+          if (footerBrand) footerBrand.textContent = "Souletter";
+
+          document.querySelectorAll(".post-card-title a, .article-title, .archive-list a, .post-nav a").forEach((el) => {
+            const raw = el.textContent.trim();
+            const prefix = raw.startsWith("← ") ? "← " : "";
+            const suffix = raw.endsWith(" →") ? " →" : "";
+            const core = raw.replace(/^←\s*/, "").replace(/\s*→$/, "").trim();
+            if (workI18nEn.titles[core]) el.textContent = prefix + workI18nEn.titles[core] + suffix;
+          });
+
+          document.querySelectorAll(".post-excerpt").forEach((el) => {
+            const tr = el.textContent.trim();
+            if (workI18nEn.excerpts[tr]) el.textContent = workI18nEn.excerpts[tr];
+          });
+
+          document.querySelectorAll(".pagination a").forEach((a) => {
+            if (a.textContent.includes("下一页")) a.textContent = workI18nEn.ui.nextPage;
+            if (a.textContent.includes("上一页")) a.textContent = workI18nEn.ui.prevPage;
+          });
+
+          const tocSum = document.querySelector(".toc-box summary");
+          if (tocSum) tocSum.textContent = workI18nEn.ui.toc;
+
+          // Handcrafted /about/ and /history/
+          const path = location.pathname.endsWith("/") ? location.pathname : location.pathname + "/";
+          const prose = document.querySelector(".prose");
+          if (prose && workI18nEn.pages[path]) {
+            const origHtml = prose.innerHTML;
+            const enHtml = workI18nEn.pages[path];
+            const bar = document.createElement("div");
+            bar.className = "translate-bar";
+            bar.innerHTML = '<span>🌐 English Edition</span><button type="button" class="translate-btn">Show Original (中文)</button>';
+            const contentWrap = document.createElement("div");
+            contentWrap.innerHTML = enHtml;
+            prose.innerHTML = "";
+            prose.appendChild(bar);
+            prose.appendChild(contentWrap);
+            let showEn = true;
+            bar.querySelector("button")?.addEventListener("click", (e) => {
+              showEn = !showEn;
+              contentWrap.innerHTML = showEn ? enHtml : origHtml;
+              e.target.textContent = showEn ? "Show Original (中文)" : "Show English";
+            });
+            return;
+          }
+
+          // Progressive AI translation for article prose
+          if (prose && CJK_RE.test(prose.textContent || "")) {
+            const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
+              acceptNode(node) {
+                if (!node.nodeValue || !CJK_RE.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+                const p = node.parentElement;
+                if (!p || p.closest("pre, code, script, style, .translate-bar")) return NodeFilter.FILTER_REJECT;
+                return NodeFilter.FILTER_ACCEPT;
+              },
+            });
+            const nodes = [];
+            let cur;
+            while ((cur = walker.nextNode())) nodes.push(cur);
+            if (nodes.length === 0) return;
+
+            const bar = document.createElement("div");
+            bar.className = "translate-bar";
+            const status = document.createElement("span");
+            status.textContent = "Translating article to English…";
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "translate-btn";
+            btn.textContent = "Show Original (中文)";
+            btn.disabled = true;
+            bar.appendChild(status);
+            bar.appendChild(btn);
+            prose.prepend(bar);
+
+            const originals = nodes.map((n) => n.nodeValue);
+            const translated = [...originals];
+            let showEn = true;
+            btn.addEventListener("click", () => {
+              showEn = !showEn;
+              nodes.forEach((n, idx) => { n.nodeValue = showEn ? translated[idx] : originals[idx]; });
+              btn.textContent = showEn ? "Show Original (中文)" : "Show English";
+            });
+
+            (async () => {
+              const batches = [];
+              let b = [];
+              let chars = 0;
+              nodes.forEach((node, idx) => {
+                const txt = node.nodeValue.trim();
+                if (!txt) return;
+                if (b.length >= 8 || chars + txt.length > 2400) {
+                  batches.push(b); b = []; chars = 0;
+                }
+                b.push({ idx, txt, raw: node.nodeValue });
+                chars += txt.length;
+              });
+              if (b.length) batches.push(b);
+
+              let failed = 0;
+              for (const batch of batches) {
+                try {
+                  const r = await fetch("https://souletter.com/_i18n/translate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ texts: batch.map((x) => x.txt) }),
+                  });
+                  if (!r.ok) throw new Error("HTTP " + r.status);
+                  const d = await r.json();
+                  const out = d.translations || [];
+                  batch.forEach((item, i) => {
+                    if (out[i]) {
+                      const lead = (item.raw.match(/^\s*/) || [""])[0];
+                      const trail = (item.raw.match(/\s*$/) || [""])[0];
+                      translated[item.idx] = lead + out[i] + trail;
+                      if (showEn) nodes[item.idx].nodeValue = translated[item.idx];
+                    }
+                  });
+                } catch { failed++; }
+              }
+              btn.disabled = false;
+              status.textContent = failed > 0 ? "🌐 English (Partially Translated)" : "🌐 English (AI Translated)";
+            })();
+          }
+        }
+
+        (async () => {
+          const lang = await resolveInitialLang();
+          const langBtn = document.getElementById("toggle-lang");
+          if (langBtn) {
+            langBtn.textContent = lang === "en" ? "中文" : "EN";
+            langBtn.addEventListener("click", () => {
+              const next = lang === "en" ? "zh" : "en";
+              setLangCookie(next);
+              try {
+                const u = new URL(location.href);
+                u.searchParams.delete("lang");
+                location.href = u.toString();
+              } catch { location.reload(); }
+            });
+          }
+          if (lang === "en") applyStaticEnglish();
+        })();
       })();
     </script>
   </body>

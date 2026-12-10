@@ -5,7 +5,7 @@ export const SITE = {
   url: "https://work.souletter.com",
   author: "可视化",
   authorPenName: "娲",
-  email: "keshihua@souletter.com",
+  email: "creatorisboy@gmail.com",
   authorHomepage: "https://souletter.com",
   logo: "/logo.png",
   favicon: "/favicon.ico",
@@ -16,6 +16,7 @@ export const SITE = {
     { name: "归档", url: "/archives/", external: false },
     { name: "大事年纪", url: "/history/", external: false },
     { name: "关于", url: "/about/", external: false },
+    { name: "独立游戏", url: "https://souletter.com/indie_game.html", external: true },
     { name: "心作乱象", url: "https://souletter.com", external: true },
   ],
   socialLinks: [
