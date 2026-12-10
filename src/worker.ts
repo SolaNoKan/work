@@ -1,3 +1,9 @@
+interface Env {
+  ASSETS: {
+    fetch(request: Request): Promise<Response>;
+  };
+}
+
 const CHINESE_REGIONS = new Set(["CN", "HK", "MO", "TW"]);
 
 function parseCookies(cookieHeader: string): Record<string, string> {
@@ -55,8 +61,23 @@ function resolveLang(request: Request) {
   return { lang, explicit: false, country };
 }
 
+function inferContentType(pathname: string, status: number): string | null {
+  if (status === 404) return "text/html; charset=utf-8";
+  const lower = pathname.toLowerCase();
+  if (lower.endsWith(".css")) return "text/css; charset=utf-8";
+  if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "text/javascript; charset=utf-8";
+  if (lower.endsWith(".json")) return "application/json; charset=utf-8";
+  if (lower.endsWith(".xml")) return "application/xml; charset=utf-8";
+  if (lower.endsWith(".svg")) return "image/svg+xml";
+  if (lower.endsWith(".txt")) return "text/plain; charset=utf-8";
+  if (lower.endsWith(".html") || lower.endsWith("/")) return "text/html; charset=utf-8";
+  const lastSeg = lower.split("/").pop() || "";
+  if (!lastSeg.includes(".")) return "text/html; charset=utf-8";
+  return null;
+}
+
 export default {
-  fetch(request: Request): Response {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/api/locale") {
       const info = resolveLang(request);
@@ -67,6 +88,32 @@ export default {
         },
       });
     }
-    return new Response("Not Found", { status: 404 });
+
+    const res = await env.ASSETS.fetch(request);
+    if (res.status >= 300 && res.status < 400) {
+      return res;
+    }
+
+    const headers = new Headers(res.headers);
+    const ct = (headers.get("content-type") || "").toLowerCase();
+    if (!ct || ct.startsWith("application/octet-stream")) {
+      const fixed = inferContentType(url.pathname, res.status);
+      if (fixed) headers.set("Content-Type", fixed);
+    }
+
+    if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
+    if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    if (!headers.has("Permissions-Policy")) {
+      headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    }
+    if (url.pathname.startsWith("/_astro/")) {
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    }
+
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
   },
 };
